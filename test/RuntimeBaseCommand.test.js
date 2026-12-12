@@ -302,6 +302,92 @@ describe('instance methods', () => {
       expect(command.error).toHaveBeenCalledWith('msg: an error' + suffix)
     })
 
+    test('missing AUTH key gives actionable Runtime API guidance', async () => {
+      command.error = jest.fn()
+
+      await command.handleError('failed to list the activations', new Error('An AUTH key must be specified'))
+
+      expect(command.error).toHaveBeenCalledWith(
+        'failed to list the activations: the Runtime AUTH configuration is missing. Run `aio app use` to configure this ' +
+        'project, or set `WHISK_AUTH` in your `.env` file.' +
+        suffix
+      )
+    })
+
+    test('missing AUTH key in nested error gives actionable Runtime API guidance', async () => {
+      command.error = jest.fn()
+      const err = new Error('unknown error')
+      err.cause = new Error('An AUTH key must be specified')
+
+      await command.handleError('failed to list the activations', err)
+
+      expect(command.error).toHaveBeenCalledWith(
+        'failed to list the activations: the Runtime AUTH configuration is missing. Run `aio app use` to configure this ' +
+        'project, or set `WHISK_AUTH` in your `.env` file.' +
+        suffix
+      )
+    })
+
+    test('connection reset gives neutral Runtime API guidance', async () => {
+      command.error = jest.fn()
+      const cause = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })
+      const err = new OpenWhiskError('Unknown Error From API: read ECONNRESET', cause)
+
+      await command.handleError('failed to list the activations', err)
+
+      expect(command.error).toHaveBeenCalledWith(
+        'failed to list the activations: the Runtime API connection was interrupted (ECONNRESET / socket hang up). ' +
+        'Check your network or Runtime configuration and try again.' +
+        suffix
+      )
+    })
+
+    test('socket hang up gives neutral Runtime API guidance', async () => {
+      command.error = jest.fn()
+
+      await command.handleError('failed to list the activations', new Error('socket hang up'))
+
+      expect(command.error).toHaveBeenCalledWith(
+        'failed to list the activations: the Runtime API connection was interrupted (ECONNRESET / socket hang up). ' +
+        'Check your network or Runtime configuration and try again.' +
+        suffix
+      )
+    })
+
+    test('HTTP error with ECONNRESET in the request URL keeps its status', async () => {
+      command.error = jest.fn()
+      const err = new OpenWhiskError(
+        'GET https://example.com/api/v1/namespaces/_/actions/ECONNRESET Returned HTTP 404 (Not Found)',
+        { error: 'The requested resource does not exist.' },
+        404
+      )
+
+      await command.handleError('failed to retrieve the action', err)
+
+      expect(command.error).toHaveBeenCalledWith(
+        'failed to retrieve the action: the requested resource does not exist. (404 Not Found)' + suffix
+      )
+    })
+
+    test('HTTP error mentioning socket hang up keeps its status', async () => {
+      command.error = jest.fn()
+      const err = new OpenWhiskError('socket hang up', { error: 'socket hang up' }, 502)
+
+      await command.handleError('msg', err)
+
+      expect(command.error).toHaveBeenCalledWith('msg: socket hang up (502 Bad Gateway)' + suffix)
+    })
+
+    test('nested HTTP error mentioning socket hang up preserves the original message', async () => {
+      command.error = jest.fn()
+      const err = new Error('request failed')
+      err.cause = new OpenWhiskError('socket hang up', { error: 'socket hang up' }, 502)
+
+      await command.handleError('msg', err)
+
+      expect(command.error).toHaveBeenCalledWith('msg: request failed' + suffix)
+    })
+
     test('openwhisk error, with internal error', async () => {
       command.error = jest.fn()
       const err = new Error('is')

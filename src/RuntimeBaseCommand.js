@@ -19,6 +19,11 @@ const http = require('http')
 const runtimeLib = require('@adobe/aio-lib-runtime')
 const config = require('@adobe/aio-lib-core-config')
 
+const MISSING_AUTH_PATTERN = /An AUTH key must be specified/i
+const matchesMissingAuth = (value) => typeof value === 'string' && MISSING_AUTH_PATTERN.test(value)
+const CONNECTION_RESET_PATTERN = /ECONNRESET|socket hang up/i
+const matchesConnectionReset = (value) => typeof value === 'string' && CONNECTION_RESET_PATTERN.test(value)
+
 class RuntimeBaseCommand extends Command {
   async getOptions () {
     const { flags } = await this.parse(this.constructor)
@@ -96,7 +101,26 @@ class RuntimeBaseCommand extends Command {
 
     if (err) {
       let pretty = err.message || ''
-      if (err.name === 'OpenWhiskError') {
+      const errors = [err, err.error, err.cause]
+      const isMissingAuth = errors.some(error => error && (
+        matchesMissingAuth(error.message) ||
+        matchesMissingAuth(error.error) ||
+        matchesMissingAuth(error)
+      ))
+      const hasHttpResponse = errors.some(error => error && error.statusCode)
+      const isConnectionReset = !hasHttpResponse && errors.some(error => error && (
+        error.code === 'ECONNRESET' ||
+        matchesConnectionReset(error.message) ||
+        matchesConnectionReset(error.error) ||
+        matchesConnectionReset(error)
+      ))
+
+      if (isMissingAuth) {
+        pretty = 'the Runtime AUTH configuration is missing. Run `aio app use` to configure this project, or set `WHISK_AUTH` in your `.env` file.'
+      } else if (isConnectionReset) {
+        pretty = 'the Runtime API connection was interrupted (ECONNRESET / socket hang up). ' +
+          'Check your network or Runtime configuration and try again.'
+      } else if (err.name === 'OpenWhiskError') {
         if (err.error && err.error.error) {
           pretty = err.error.error.toLowerCase()
           if (err.statusCode) pretty = `${pretty} (${getStatusCode(err.statusCode)})`
