@@ -302,7 +302,33 @@ describe('instance methods', () => {
       expect(command.error).toHaveBeenCalledWith('msg: an error' + suffix)
     })
 
-    test('connection reset gives actionable Runtime API guidance', async () => {
+    test('missing AUTH key gives actionable Runtime API guidance', async () => {
+      command.error = jest.fn()
+
+      await command.handleError('failed to list the activations', new Error('An AUTH key must be specified'))
+
+      expect(command.error).toHaveBeenCalledWith(
+        'failed to list the activations: the Runtime AUTH configuration is missing. Run `aio app use` to configure this ' +
+        'project, or set `WHISK_AUTH` in your `.env` file.' +
+        suffix
+      )
+    })
+
+    test('missing AUTH key in nested error gives actionable Runtime API guidance', async () => {
+      command.error = jest.fn()
+      const err = new Error('unknown error')
+      err.cause = new Error('An AUTH key must be specified')
+
+      await command.handleError('failed to list the activations', err)
+
+      expect(command.error).toHaveBeenCalledWith(
+        'failed to list the activations: the Runtime AUTH configuration is missing. Run `aio app use` to configure this ' +
+        'project, or set `WHISK_AUTH` in your `.env` file.' +
+        suffix
+      )
+    })
+
+    test('connection reset gives neutral Runtime API guidance', async () => {
       command.error = jest.fn()
       const cause = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })
       const err = new OpenWhiskError('Unknown Error From API: read ECONNRESET', cause)
@@ -310,20 +336,20 @@ describe('instance methods', () => {
       await command.handleError('failed to list the activations', err)
 
       expect(command.error).toHaveBeenCalledWith(
-        'failed to list the activations: the connection to the Runtime API was interrupted (socket hang up / ECONNRESET). ' +
-        'Please try again in a few moments. Before you do, run `aio app use` to get the latest Adobe Developer Console configuration file.' +
+        'failed to list the activations: the Runtime API connection was interrupted (ECONNRESET / socket hang up). ' +
+        'Check your network or Runtime configuration and try again.' +
         suffix
       )
     })
 
-    test('socket hang up gives actionable Runtime API guidance', async () => {
+    test('socket hang up gives neutral Runtime API guidance', async () => {
       command.error = jest.fn()
 
       await command.handleError('failed to list the activations', new Error('socket hang up'))
 
       expect(command.error).toHaveBeenCalledWith(
-        'failed to list the activations: the connection to the Runtime API was interrupted (socket hang up / ECONNRESET). ' +
-        'Please try again in a few moments. Before you do, run `aio app use` to get the latest Adobe Developer Console configuration file.' +
+        'failed to list the activations: the Runtime API connection was interrupted (ECONNRESET / socket hang up). ' +
+        'Check your network or Runtime configuration and try again.' +
         suffix
       )
     })

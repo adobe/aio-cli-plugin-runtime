@@ -19,6 +19,11 @@ const http = require('http')
 const runtimeLib = require('@adobe/aio-lib-runtime')
 const config = require('@adobe/aio-lib-core-config')
 
+const MISSING_AUTH_PATTERN = /An AUTH key must be specified/i
+const matchesMissingAuth = (value) => typeof value === 'string' && MISSING_AUTH_PATTERN.test(value)
+const CONNECTION_RESET_PATTERN = /ECONNRESET|socket hang up/i
+const matchesConnectionReset = (value) => typeof value === 'string' && CONNECTION_RESET_PATTERN.test(value)
+
 class RuntimeBaseCommand extends Command {
   async getOptions () {
     const { flags } = await this.parse(this.constructor)
@@ -96,18 +101,24 @@ class RuntimeBaseCommand extends Command {
 
     if (err) {
       let pretty = err.message || ''
-      const connectionErrors = [err, err.error, err.cause]
-      const isConnectionReset = connectionErrors.some(error => {
-        if (!error) return false
-        return error.code === 'ECONNRESET' ||
-          /ECONNRESET/i.test(error.message || '') ||
-          /socket hang up/i.test(error.message || '') ||
-          /(ECONNRESET|socket hang up)/i.test(typeof error.error === 'string' ? error.error : '')
-      })
+      const errors = [err, err.error, err.cause]
+      const isMissingAuth = errors.some(error => error && (
+        matchesMissingAuth(error.message) ||
+        matchesMissingAuth(error.error) ||
+        matchesMissingAuth(error)
+      ))
+      const isConnectionReset = errors.some(error => error && (
+        error.code === 'ECONNRESET' ||
+        matchesConnectionReset(error.message) ||
+        matchesConnectionReset(error.error) ||
+        matchesConnectionReset(error)
+      ))
 
-      if (isConnectionReset) {
-        pretty = 'the connection to the Runtime API was interrupted (socket hang up / ECONNRESET). ' +
-          'Please try again in a few moments. Before you do, run `aio app use` to get the latest Adobe Developer Console configuration file.'
+      if (isMissingAuth) {
+        pretty = 'the Runtime AUTH configuration is missing. Run `aio app use` to configure this project, or set `WHISK_AUTH` in your `.env` file.'
+      } else if (isConnectionReset) {
+        pretty = 'the Runtime API connection was interrupted (ECONNRESET / socket hang up). ' +
+          'Check your network or Runtime configuration and try again.'
       } else if (err.name === 'OpenWhiskError') {
         if (err.error && err.error.error) {
           pretty = err.error.error.toLowerCase()
