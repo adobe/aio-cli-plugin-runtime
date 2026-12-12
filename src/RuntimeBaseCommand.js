@@ -107,7 +107,8 @@ class RuntimeBaseCommand extends Command {
         matchesMissingAuth(error.error) ||
         matchesMissingAuth(error)
       ))
-      const isConnectionReset = errors.some(error => error && (
+      const hasHttpResponse = errors.some(error => error && error.statusCode)
+      const isConnectionReset = !hasHttpResponse && errors.some(error => error && (
         error.code === 'ECONNRESET' ||
         matchesConnectionReset(error.message) ||
         matchesConnectionReset(error.error) ||
