@@ -46,7 +46,7 @@ async function recursivelyDeletePackage (ow, pkg) {
           ruleName: rule.name,
           trigger: {
             namespace: rule.trigger.path,
-            triggerName: rule.trigger.name
+            name: rule.trigger.name
           }
         }
         rulesMap.set(rule.action.name, ruleData)

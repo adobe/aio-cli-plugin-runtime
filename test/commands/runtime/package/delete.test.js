@@ -65,7 +65,7 @@ describe('instance methods', () => {
         })
     })
 
-    test('delete packages, --recursive', () => {
+    test('delete packages, --recursive passes the trigger name for feed cleanup', () => {
       const mockActionList = [
         { name: 'action1', namespace: 'namespace/package1' },
         { name: 'action2', namespace: 'namespace2' }
@@ -100,7 +100,7 @@ describe('instance methods', () => {
           expect(deletePackage).toHaveBeenCalledWith(mockPackageList[0])
           expect(deleteRule).toHaveBeenCalledWith(mockRulesList[0].name)
           expect(deleteTrigger).toHaveBeenCalledWith({
-            triggerName: mockRulesList[0].trigger.name,
+            name: mockRulesList[0].trigger.name,
             namespace: mockRulesList[0].trigger.path
           })
           expect(stdout.output).toMatch('')
