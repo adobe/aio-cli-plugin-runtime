@@ -656,7 +656,7 @@ USAGE
 
 ARGUMENTS
   [BASEPATH]  The base path of the api
-  [RELPATH]   The path of the api relative to the base path
+  [RELPATH]   The path of the api relative to the base path (must start with /)
   [APIVERB]   (get|post|put|patch|delete|head|options) The http verb
   [ACTION]    The action to call
 

@@ -26,6 +26,9 @@ class ApiCreate extends DeployServiceCommand {
         if (!args.basePath || !args.relPath || !args.apiVerb || !args.action) {
           throw new Error('either the config-file flag or the arguments basePath, relPath, apiVerb and action are required')
         }
+        if (!args.relPath.startsWith('/')) {
+          throw new Error("relPath must begin with '/'")
+        }
         options = {
           basepath: args.basePath,
           relpath: args.relPath,
@@ -55,7 +58,7 @@ ApiCreate.args = {
   }),
   relPath: Args.string({
     required: false,
-    description: 'The path of the api relative to the base path'
+    description: 'The path of the api relative to the base path (must start with /)'
   }),
   apiVerb: Args.string({
     required: false,

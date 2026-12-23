@@ -149,6 +149,21 @@ describe('instance methods', () => {
         })
     })
 
+    test('accepts the root relative path', async () => {
+      const cmd = rtLib.mockResolved(rtAction, { gwApiUrl: 'http://myserver/mybase' })
+      command.argv = ['/mybase', '/', 'get', 'myaction']
+      await command.run()
+      expect(cmd).toHaveBeenCalledWith(expect.objectContaining({ relpath: '/' }))
+    })
+
+    test.each(['/mybase', '/mybase/'])('rejects a missing relative path slash for base %s', async basePath => {
+      const cmd = rtLib.mockResolved(rtAction, { gwApiUrl: 'http://myserver/mybase' })
+      command.argv = [basePath, 'nested/path', 'get', 'myaction']
+      await expect(command.run()).rejects.toThrow()
+      expect(handleError).toHaveBeenLastCalledWith('failed to create the api', new Error("relPath must begin with '/'"))
+      expect(cmd).not.toHaveBeenCalled()
+    })
+
     test('create a simple api, error (no flags or args)', async () => {
       command.argv = []
       await expect(command.run()).rejects.toThrow()
